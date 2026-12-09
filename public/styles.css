@@ -517,6 +517,45 @@ img { max-width: 100%; display: block; }
 @keyframes podRise { from { transform: scaleY(0); } to { transform: scaleY(1); } }
 @keyframes crownIn { from { opacity: 0; transform: translateY(-1em) scale(.5); } to { opacity: 1; transform: none; } }
 
+/* ===== Editor save status, question delete/undo ===== */
+.save-status-row { margin-top: 6px; min-height: 22px; font-size: .9rem; }
+.save-status { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-weight: 700; }
+.save-status.ok { color: var(--teal); }
+.save-status.busy { color: var(--ink); }
+.save-status.err { color: var(--amber); }
+.save-status .spinner { width: 14px; height: 14px; border-width: 2px; }
+.editor-actions .spacer { flex: 1; }
+.toast.has-action { pointer-events: auto; display: inline-flex; align-items: center; gap: 14px; }
+.toast-action { background: var(--night); color: var(--teal); border: 0; border-radius: 999px; padding: 6px 14px; font: inherit; font-weight: 800; cursor: pointer; }
+.toast.err .toast-action { color: #fff; background: rgba(0,0,0,.25); }
+.issue-list { list-style: none; padding: 0; margin: 0 0 6px; display: grid; gap: 10px; }
+.issue-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--night-2); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+
+/* ===== Host console on a phone: the primary action stays within thumb reach ===== */
+@media (max-width: 960px) {
+  .host-controls { position: sticky; bottom: 0; background: var(--panel); padding: 12px 0 max(12px, env(safe-area-inset-bottom)); margin: 16px -4px 0; z-index: 5; }
+  .host-controls .btn-lg { min-height: 60px; font-size: 1.15rem; }
+}
+.handoff-qr { display: grid; place-items: center; margin-top: 8px; }
+.handoff-qr .qr-card { width: min(280px, 70vw); padding: 12px; border-radius: 16px; box-shadow: var(--shadow); animation: none; }
+.handoff-qr .qr-card::after { display: none; }
+
+/* ===== Phone: reconnecting banner ===== */
+.pconn { display: flex; align-items: center; justify-content: center; gap: 2cqw; background: rgba(255,182,39,.18); color: var(--amber); font-weight: 800; padding: 2cqw 4cqw; border-radius: 999px; margin-bottom: 2cqw; font-size: .9em; }
+.pconn .spinner { width: 4cqw; height: 4cqw; border-width: .6cqw; }
+
+/* ===== Projector: QR zoom (click the QR or press Q) ===== */
+.qr-card[data-action] { cursor: zoom-in; }
+.qr-zoom-code { display: none; }
+.qr-zoom-btn { font-size: 2.4cqmin; min-height: 0; padding: 1cqmin 2.4cqmin; }
+.screen.qr-zoom .lobby-left, .screen.qr-zoom .stage-head { display: none; }
+.screen.qr-zoom .lobby { grid-template-columns: 1fr; }
+.screen.qr-zoom .lobby-right { gap: 2cqmin; }
+.screen.qr-zoom .qr-card { width: min(78cqmin, 100%); cursor: zoom-out; animation: none; }
+.screen.qr-zoom .qr-zoom-code { display: block; font-size: 4.5cqmin; color: var(--ink); }
+.screen.qr-zoom .qr-zoom-code b { color: var(--teal); letter-spacing: .15em; margin-inline-start: .3em; }
+.screen.qr-zoom .qr-label { font-size: 3.6cqmin; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
