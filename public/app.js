@@ -52,6 +52,8 @@ const Bus = (() => {
       try { bc && bc.postMessage(msg); } catch { }
     },
     on(fn) { const h = e => fn(e.detail); target.addEventListener('msg', h); return () => target.removeEventListener('msg', h); },
+    emit(msg) { local(msg); }, // deliver a message to the listeners in this tab only
+    dropConnection() { if (ws) ws.close(); }, // simulate a network drop (acceptance tests); the socket reconnects by itself
   };
 })();
 
@@ -301,7 +303,11 @@ class RemoteHost {
     this.code = code; this.hostToken = hostToken; this.room = null; this.state = null; this.listeners = new Set(); this.noRoom = false; this.revoked = false;
     this.off = Bus.on(m => {
       if (!m) return;
-      if (m.type === 'hostRoom' && m.room && m.room.code === code) { this.room = m.room; this.state = m.state; this.noRoom = false; if (m.state) CLOCK.offset = m.state.serverNow - Date.now(); this.listeners.forEach(fn => fn(this.room)); }
+      if (m.type === 'hostRoom' && m.room && m.room.code === code) {
+        this.room = m.room; this.state = m.state; this.noRoom = false; if (m.state) CLOCK.offset = m.state.serverNow - Date.now(); this.listeners.forEach(fn => fn(this.room));
+        /* the server sends a host socket hostRoom instead of state; followers in this tab (the demo's projector and phone frames) still need the public state */
+        if (m.state && Bus.online) Bus.emit({ type: 'state', state: m.state });
+      }
       if (m.type === '_open') this.hello();
       if (m.type === 'noRoom' && m.code === code) { this.noRoom = true; this.listeners.forEach(fn => fn(null)); }
       if (m.type === 'hostRevoked' && m.code === code) { this.revoked = true; this.listeners.forEach(fn => fn(null)); } // another device took over hosting
