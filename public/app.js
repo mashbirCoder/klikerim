@@ -352,8 +352,11 @@ class Follower {
 
 /* ===================== shared stage renderers ===================== */
 const stageBg = () => `<div class="stage-bg"><div class="grid"></div><div class="orb"></div><div class="orb"></div><div class="orb"></div></div>`;
-const joinUrl = (code) => NET.online ? `${location.origin}/j/${code || ''}` : location.href.split('#')[0] + '#join';
-const joinUrlShort = (code) => (NET.online ? `${location.host}/j/${code || ''}` : joinUrl().replace(/^https?:\/\//, '').replace(/\/$/, '').replace(/#join$/, '')).slice(0, 42);
+/* the two permanent event links: participants open /join (the QR adds the room code: /join/CODE); the host opens /m/KEY */
+const joinBase = () => NET.online ? `${location.origin}/join` : location.href.split('#')[0] + '#join';
+const joinUrl = (code) => NET.online ? `${location.origin}/join/${code || ''}` : joinBase();
+const joinUrlShort = () => (NET.online ? `${location.host}/join` : joinBase().replace(/^https?:\/\//, '').replace(/\/$/, '').replace(/#join$/, '')).slice(0, 42);
+const hostLink = () => NET.online && NET.owner ? `${location.origin}/m/${NET.owner}` : location.href.split('#')[0] + '#quizzes';
 const screenUrl = (code) => NET.online ? `${location.origin}/s/${code}` : '#screen';
 const SCREEN = { qrZoom: false }; // projector: the QR can be blown up to fill the screen (click it, or press Q)
 
@@ -389,13 +392,13 @@ function renderScreen(state, { mePid = null } = {}) {
         <div class="lobby-quiz">${esc(state.quizName)}</div>
         <div class="lobby-sub">היכנסו מהטלפון והקלידו את הקוד</div>
         <div class="code-digits">${digits}</div>
-        <div class="join-url">או גלשו אל <b>${esc(joinUrlShort(state.code))}</b></div>
+        <div class="join-url">או גלשו אל <b>${esc(joinUrlShort())}</b></div>
         ${n ? `<div class="count-big"><b class="num">${n}</b><span>${n === 1 ? 'משתתף הצטרף' : 'משתתפים הצטרפו'}</span></div><div class="players-cloud">${pills}</div>` : `<div class="lobby-empty"><span class="pulse-dot"></span> מחכים למשתתפים הראשונים…</div>`}
       </div>
       <div class="lobby-right">
         <div class="qr-card" data-qr="${esc(joinUrl(state.code))}" data-action="screen-qr" role="button" tabindex="0" title="הגדלה / הקטנה של ה־QR"><div class="qr-fallback num">${state.code}</div></div>
         <div class="qr-label">${ICON.scan} סרקו עם מצלמת הטלפון</div>
-        <div class="qr-zoom-code">קוד חדר <b class="num">${state.code}</b> · <span dir="ltr">${esc(joinUrlShort(state.code))}</span></div>
+        <div class="qr-zoom-code">קוד חדר <b class="num">${state.code}</b> · <span dir="ltr">${esc(joinUrlShort())}</span></div>
         <button class="btn btn-sm btn-ghost qr-zoom-btn" data-action="screen-qr">${SCREEN.qrZoom ? 'חזרה למסך הרגיל' : 'הגדל QR'}</button>
       </div></div>`;
   } else if (state.phase === 'question' || state.phase === 'locked') {
@@ -561,7 +564,10 @@ function viewQuizzes() {
   app.innerHTML = `${topbar()}<main class="page">
     <div class="page-head"><div><h1>החידונים שלי</h1><p class="sub">כתבו שאלות, פתחו חדר, והקהל עונה מהטלפון. <a href="#demo" style="color:var(--teal)">הדגמה חיה של המסכים</a></p></div><button class="btn btn-primary btn-lg" data-action="new-quiz">＋ חידון חדש</button></div>
     ${cards ? `<div class="quiz-grid">${cards}</div>` : `<div class="empty">אין עדיין חידונים. לחצו על ״חידון חדש״ כדי להתחיל.</div>`}
-    <p class="hint" style="margin-top:28px">${NET.online ? 'החידונים נשמרים בשרת ומשויכים לדפדפן הזה. כדי לנהל אותם ממחשב אחר, פתחו את העורך מאותו דפדפן.' : 'בדמו ללא שרת החידונים נשמרים בדפדפן הזה בלבד.'}</p></main>`;
+    ${NET.online ? `<section class="card event-links"><h2>הקישורים לאירוע</h2>
+      <div class="event-link"><div><b>קישור מנחה</b> <span class="hint">רק לכם · במחשב או בטלפון · פותח את ״החידונים שלי״ עם אותם חידונים בכל מכשיר. אל תשלחו אותו לקהל.</span></div><div class="link-row"><input class="input" readonly value="${esc(hostLink())}" id="host-link"><button class="btn btn-sm" data-action="copy-text" data-target="host-link">העתק</button></div></div>
+      <div class="event-link"><div><b>קישור משתתפים</b> <span class="hint">לכל הקהל · בדפדפן של הטלפון · קוד חדר + שם, בלי חשבון ובלי התקנה.</span></div><div class="link-row"><input class="input" readonly value="${esc(joinBase())}" id="join-base-link"><button class="btn btn-sm" data-action="copy-text" data-target="join-base-link">העתק</button></div></div></section>` : ''}
+    <p class="hint" style="margin-top:20px">${NET.online ? 'החידונים נשמרים בשרת. כדי לראות אותם ממכשיר אחר, פתחו שם את קישור המנחה.' : 'בדמו ללא שרת החידונים נשמרים בדפדפן הזה בלבד.'}</p></main>`;
 }
 
 /* ===================== view: editor ===================== */
@@ -602,7 +608,47 @@ function renderEdSide() {
   }).join('');
   const bad = quizIssues(ED.quiz).length;
   side.innerHTML = `<button class="btn drawer-toggle btn-block" data-action="ed-drawer">${open ? 'הסתר' : 'הצג'} שאלות (${ED.quiz.questions.length})</button>
-    <div class="qlist-wrap"><div class="row row-between" style="margin-bottom:8px"><strong>סדר השאלות</strong><span class="hint">${bad ? `<span style="color:var(--amber)">${bad} חסרות</span>` : 'כולן מלאות'}</span></div><div class="qlist">${items}</div><button class="btn btn-block" style="margin-top:10px" data-action="ed-add">＋ הוסף שאלה</button></div>`;
+    <div class="qlist-wrap"><div class="row row-between" style="margin-bottom:8px"><strong>סדר השאלות</strong><span class="hint">${bad ? `<span style="color:var(--amber)">${bad} חסרות</span>` : 'כולן מלאות'}</span></div><div class="qlist">${items}</div><button class="btn btn-block" style="margin-top:10px" data-action="ed-add">＋ הוסף שאלה</button><button class="btn btn-block btn-ghost" style="margin-top:8px" data-action="ed-import">⤓ ייבוא שאלות מטקסט</button></div>`;
+}
+/* ---- import questions from pasted text ----
+   One paragraph per question (blank line between questions). First line: the question. Then one option per line;
+   the correct one starts (or ends) with * or ✓. Optional lines: "הסבר: …", "זמן: 30", "תשובה: …" (names the correct option,
+   or becomes the only option when no options were given). A one-line form also works: שאלה | אפשרות | *נכונה | אפשרות */
+const IMPORT_EXAMPLE = `באיזו שנה נולד סבא?\n1950\n*1952\n1955\n1960\nהסבר: סבא נולד בחורף 1952.\n\nמי אמר ״נמאס לי מהחומוס״?\nדודי | *אבא | ארי | שרה\n\nכמה נרות מדליקים בלילה האחרון של חנוכה?\nתשובה: שמונה`;
+function parseImport(text) {
+  const blocks = String(text || '').replace(/\r/g, '').split(/\n[ \t]*\n+/).map(b => b.trim()).filter(Boolean);
+  const bullet = /^(?:[-•–]\s*|[א-ד][.)׳']\s*|[a-dA-D][.)]\s*|\d{1,2}[.)]\s+)/;
+  const markHead = /^[*✓✔]\s*/, markTail = /\s*(?:[*✓✔]|\(נכון\)|\(נכונה\))\s*$/;
+  return blocks.map(b => {
+    const lines = b.split('\n').map(l => l.trim()).filter(Boolean);
+    const q = newQuestion(); q.options = []; let answer = null;
+    const first = lines.shift();
+    if (first.includes('|')) { const parts = first.split('|').map(s => s.trim()).filter(Boolean); q.text = parts.shift(); lines.unshift(...parts); } else q.text = first;
+    q.text = q.text.replace(/^(?:שאלה\s*\d*\s*[:.)]\s*|\d{1,2}[.)]\s+)/, '');
+    for (const raw of lines) {
+      let m;
+      if ((m = raw.match(/^(?:הסבר|explanation)\s*[:：]\s*(.+)$/i))) { q.explanation = m[1].trim(); continue; }
+      if ((m = raw.match(/^(?:זמן|שניות|time)\s*[:：]\s*(\d+)/i))) { q.seconds = clamp(Number(m[1]), 5, 300); continue; }
+      if ((m = raw.match(/^(?:תשובה(?:\s*נכונה)?|נכון|answer)\s*[:：]\s*(.+)$/i))) { answer = m[1].trim().replace(markTail, '').replace(markHead, ''); continue; }
+      const parts = raw.includes('|') ? raw.split('|').map(s => s.trim()) : [raw];
+      for (let t of parts) {
+        t = t.replace(bullet, ''); let correct = false;
+        if (markHead.test(t)) { correct = true; t = t.replace(markHead, ''); }
+        if (markTail.test(t)) { correct = true; t = t.replace(markTail, ''); }
+        t = t.trim(); if (!t || q.options.length >= 4) continue;
+        q.options.push({ text: t }); if (correct) q.correct = q.options.length - 1;
+      }
+    }
+    if (answer != null) { const i = q.options.findIndex(o => o.text === answer); if (i >= 0) q.correct = i; else if (!q.options.length) { q.options.push({ text: answer }); q.correct = 0; } else if (q.correct == null && q.options.length < 4) { q.options.push({ text: answer }); q.correct = q.options.length - 1; } }
+    while (q.options.length < 2) q.options.push({ text: '' });
+    return q;
+  });
+}
+function renderImportPreview(qs) {
+  if (!qs.length) return `<div class="empty" style="padding:18px">הדביקו טקסט כדי לראות תצוגה מקדימה.</div>`;
+  const bad = qs.filter(q => questionIssues(q).length).length;
+  return `<div class="row row-between" style="margin-bottom:8px"><strong>${qs.length} ${qs.length === 1 ? 'שאלה' : 'שאלות'}</strong><span class="hint">${bad ? `<span style="color:var(--amber)">${bad} ${bad === 1 ? 'טיוטה להשלמה' : 'טיוטות להשלמה'}</span>` : 'כולן מלאות'}</span></div>
+    <ol class="import-preview">${qs.map(q => { const iss = questionIssues(q); return `<li class="${iss.length ? 'invalid' : ''}"><div class="t">${esc(q.text) || '<span class="hint">שאלה ללא נוסח</span>'}</div><ul>${q.options.map((o, i) => `<li class="${q.correct === i ? 'correct' : ''}"><span class="ltr">${LETTERS[i]}</span>${esc(o.text) || '<span class="hint">—</span>'}${q.correct === i ? ' ✓' : ''}</li>`).join('')}</ul><div class="qsub"><span class="num">${q.seconds} שנ׳</span>${q.explanation ? ` · הסבר: ${esc(q.explanation)}` : ''}${iss.length ? ` · <span style="color:var(--amber)">${iss.join(', ')}</span>` : ''}</div></li>`; }).join('')}</ol>`;
 }
 function renderEdForm() {
   const q = ED.quiz.questions[ED.qi]; const form = $('#ed-form'); if (!form || !q) return;
@@ -723,11 +769,12 @@ function renderHost(room, eng) {
   else if (room.phase === 'leaderboard') controls = `<button class="btn btn-primary btn-lg" data-action="h-next">${last ? 'סיים משחק · פודיום' : `השאלה הבאה <span class="k">${room.qIndex + 2} מתוך ${room.questions.length}</span>`}</button><button class="btn" data-action="h-back-reveal">חזרה לתוצאות</button>`;
   else if (room.phase === 'ended') controls = `<button class="btn btn-primary" data-action="h-again" data-id="${room.quizId}">משחק חדש עם אותו חידון</button><a class="btn" href="#quizzes">חזרה לחידונים</a>`;
   if (room.phase !== 'ended' && room.phase !== 'lobby') controls += `<button class="btn btn-ghost btn-danger btn-sm" data-action="h-end">סיים משחק עכשיו</button>`;
-  const url = joinUrl(room.code);
+  const url = joinBase();
   main.innerHTML = `<div class="card room-card"><div class="room-code num">${room.code}</div><div>
-      <h2 style="font-size:1.5rem">${esc(room.quizName)}</h2><p class="hint" style="margin:4px 0 10px">המשתתפים מקלידים את הקוד או סורקים את ה־QR במסך ההקרנה.${NET.online ? ` במחשב המקרן פתחו: <b dir="ltr">${esc(screenUrl(room.code))}</b>` : ''}</p>
-      <div class="link-row"><input class="input" readonly value="${esc(url)}" id="join-link"><button class="btn" data-action="copy-link">העתק קישור</button><a class="btn btn-teal" href="${esc(screenUrl(room.code))}" target="_blank" rel="noopener">פתח מסך הקרנה ↗</a></div>
-      ${NET.online && room.phase !== 'ended' ? `<div class="row" style="margin-top:10px"><button class="btn btn-sm" data-action="h-handoff">📱 העבר ניהול לטלפון</button>${room.transferPending ? '<span class="chip chip-warn">קישור העברה פעיל</span>' : ''}</div>` : ''}</div></div>
+      <h2 style="font-size:1.5rem">${esc(room.quizName)}</h2><p class="hint" style="margin:4px 0 0">הקהל פותח את קישור המשתתפים (או סורק את ה־QR שבמקרן) ומקליד את הקוד <b class="num">${room.code}</b> ושם.</p>
+      <div class="host-links"><a class="btn btn-teal btn-lg" id="open-screen" href="${esc(screenUrl(room.code))}" target="_blank" rel="noopener">📺 פתח מסך הקרנה</a>${NET.online && room.phase !== 'ended' ? `<button class="btn" data-action="h-handoff">📱 העבר ניהול לטלפון</button>${room.transferPending ? '<span class="chip chip-warn">קישור העברה פעיל</span>' : ''}` : ''}</div>
+      <p class="hint" style="margin:0 0 8px">״פתח מסך הקרנה״ פותח חלון נפרד, במחשב שמחובר למקרן. הוא ממשיך לעבוד גם אם תעבירו את הניהול לטלפון.</p>
+      <div class="link-row"><input class="input" readonly value="${esc(url)}" id="join-link"><button class="btn" data-action="copy-link">העתק קישור משתתפים</button></div></div></div>
     <div class="card" style="margin-top:16px"><div class="row row-between"><div class="phase-strip">${phases}</div><span class="chip">${phaseLabel(room.phase)}${room.qIndex >= 0 ? ` · שאלה ${room.qIndex + 1}/${room.questions.length}` : ''}</span></div>
       <div class="stat-row" style="margin:16px 0"><div class="stat"><div class="v num">${n}</div><div class="l">הצטרפו</div></div><div class="stat"><div class="v num">${room.qIndex >= 0 ? a : '–'}</div><div class="l">ענו לשאלה הנוכחית</div></div><div class="stat"><div class="v num">${room.revealedUpTo + 1}</div><div class="l">שאלות נחשפו</div></div></div>
       ${q ? `<div class="host-q"><div class="t">${room.qIndex + 1}. ${esc(q.text)}</div><ol>${q.options.map((o, i) => `<li data-i="${i}" class="${i === q.correct ? 'correct' : ''}"><span class="ltr">${LETTERS[i]}</span>${esc(o)}${i === q.correct ? ' ✓' : ''}</li>`).join('')}</ol></div>` : `<div class="host-q"><div class="t">השאלה הראשונה: ${esc(room.questions[0]?.text || '')}</div></div>`}
@@ -761,7 +808,7 @@ function viewJoin() {
     <div class="pcenter"><div class="plogo">${ICON.mark}</div><h2>הצטרפות לחידון</h2><p class="lead">הקלידו את קוד החדר שמופיע על המסך הגדול ובחרו שם.</p>
     <form class="pform" id="join-form"><label class="sr-only" for="join-code">קוד חדר</label><input id="join-code" class="input code num" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="000000" autocomplete="off" value="${esc(last.code || '')}" required>
     <label class="sr-only" for="join-name">השם שלך</label><input id="join-name" class="input" maxlength="20" placeholder="השם שלך" autocomplete="nickname" value="${esc(last.name || '')}" required>
-    <button class="btn btn-primary" type="submit">הצטרפות</button></form><a class="btn btn-ghost btn-sm" href="#quizzes">אני המנחה</a></div></div></div>`;
+    <button class="btn btn-primary" type="submit">הצטרפות</button></form>${NET.online ? '' : '<a class="btn btn-ghost btn-sm" href="#quizzes">אני המנחה</a>'}</div></div></div>`;
   $('#join-form').addEventListener('submit', e => {
     e.preventDefault();
     const code = $('#join-code').value.replace(/\D/g, ''); const name = $('#join-name').value.trim();
@@ -900,6 +947,25 @@ const actions = {
     } } });
   },
   'ed-retry'() { edSave().then(ok => { if (ok) toast('נשמר ✓'); }); },
+  'ed-import'() {
+    const back = openModal(`<h2>ייבוא שאלות מטקסט</h2><p class="hint">כל שאלה בפסקה נפרדת (שורה ריקה בין השאלות). שורה ראשונה: השאלה. אחריה האפשרויות, שורה לכל אחת (או מופרדות ב־|), והנכונה מסומנת בכוכבית * או ב־✓. אפשר להוסיף ״הסבר: …״, ״זמן: 30״, או ״תשובה: …״ כשיש רק תשובה נכונה. שום דבר לא נשמר עד שתלחצו ״הוסף לחידון״.</p>
+      <div class="import-grid"><div><label class="label" for="import-text">הטקסט</label><textarea id="import-text" class="input" rows="14" dir="rtl" placeholder="${esc(IMPORT_EXAMPLE)}"></textarea><div class="row" style="margin-top:8px"><button class="btn btn-sm btn-ghost" data-action="ed-import-example">הדבק דוגמה</button></div></div>
+      <div><span class="label">תצוגה מקדימה</span><div id="import-preview">${renderImportPreview([])}</div></div></div>
+      <div class="modal-actions"><button class="btn btn-primary" id="import-add" data-action="ed-import-add" disabled>הוסף לחידון</button><button class="btn" data-action="modal-close">ביטול</button></div>`, { wide: true });
+    const ta = $('#import-text', back);
+    const refresh = () => { const qs = parseImport(ta.value); $('#import-preview', back).innerHTML = renderImportPreview(qs); const b = $('#import-add', back); b.disabled = !qs.length; b.textContent = qs.length ? `הוסף ${qs.length} ${qs.length === 1 ? 'שאלה' : 'שאלות'} לחידון` : 'הוסף לחידון'; };
+    ta.addEventListener('input', refresh); back.refreshImport = refresh; ta.focus();
+  },
+  'ed-import-example'() { const ta = $('#import-text'); if (!ta) return; ta.value = IMPORT_EXAMPLE; ta.dispatchEvent(new Event('input')); },
+  'ed-import-add'() {
+    const ta = $('#import-text'); if (!ta || !ED.quiz) return; const qs = parseImport(ta.value); if (!qs.length) return;
+    const only = ED.quiz.questions.length === 1 && !ED.quiz.questions[0].text.trim() && ED.quiz.questions[0].options.every(o => !o.text.trim());
+    if (only) ED.quiz.questions = qs; else ED.quiz.questions.push(...qs);
+    ED.qi = only ? 0 : ED.quiz.questions.length - qs.length; DB.set(K.currentQ, ED.qi);
+    closeModal(); renderEdSide(); renderEdForm();
+    edSave().then(ok => toast(ok ? `${qs.length} ${qs.length === 1 ? 'שאלה נוספה' : 'שאלות נוספו'} ונשמרו ✓` : 'השאלות נוספו אבל השמירה נכשלה, נסה שוב', ok ? '' : 'err'));
+  },
+  'copy-text'(el) { const inp = document.getElementById(el.dataset.target); const v = inp ? inp.value : ''; navigator.clipboard?.writeText(v).then(() => toast('הקישור הועתק ✓')).catch(() => { inp?.select(); toast('סמנו והעתיקו את הקישור', 'err'); }); },
   'ed-reload'(el) { closeModal(); if (NET.online) NET.loadQuizzes().then(() => { if (location.hash === '#editor') viewEditor(); else route(); }); },
   'ed-force'(el) { closeModal(); if (ED.quiz && ED.quiz.id === el.dataset.id) { ED.quiz.rev = Number(el.dataset.rev) || 0; edSave(); } },
   'ed-correct'(el) { const q = ED.quiz.questions[ED.qi]; const i = Number(el.dataset.i); q.correct = q.correct === i ? null : i; edSaveSoon(); renderEdForm(); edUpdateIssues(); },
@@ -974,6 +1040,8 @@ document.addEventListener('input', e => {
   if (mj) { const last = DB.get(K.lastJoin) || {}; DB.set(K.lastJoin, { code: mj[0], name: last.name || '' }); try { history.replaceState(null, '', location.pathname + '#join'); } catch { } }
   if (ms) { DB.set('klikerim.screenRoom', ms[0]); try { history.replaceState(null, '', location.pathname + '#screen'); } catch { } }
   const mh = (qs.get('h') || '').match(/^\d{6}$/); const mt = (qs.get('t') || '').match(/^[a-f0-9]{16,64}$/i);
+  const mm = (qs.get('m') || '').match(/^[a-z0-9-]{8,64}$/i); // /m/KEY: the host's permanent link signs this browser in as that owner
+  if (mm) { DB.set('klikerim.owner', mm[0]); try { history.replaceState(null, '', location.pathname + '#quizzes'); } catch { } }
   app.innerHTML = `<div class="center-box"><div class="pstatus"><span class="spinner" style="width:22px;height:22px;border-width:3px"></span> טוענים…</div></div>`;
   await NET.init();
   await seedSample();
