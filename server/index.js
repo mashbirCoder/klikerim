@@ -254,7 +254,9 @@ if (process.env.KLIKERIM_TEST_HOOKS) { // staging only: simulate storage failure
 app.use(express.static(PUBLIC_DIR, { maxAge: '1h', setHeaders: (res, p) => { if (p.endsWith('index.html') || p.endsWith('sw.js')) res.setHeader('Cache-Control', 'no-cache'); } }));
 /* deep links: the page is a single index.html with hash routes, so /j/CODE, /s/CODE and /h/CODE/TOKEN redirect to the root with a query */
 const sixDigits = s => String(s || '').replace(/\D/g, '').slice(0, 6);
-app.get('/j/:code', (req, res) => res.redirect(302, '/?j=' + encodeURIComponent(sixDigits(req.params.code))));
+app.get(['/j/:code', '/join/:code'], (req, res) => res.redirect(302, '/?j=' + encodeURIComponent(sixDigits(req.params.code))));
+/* /m/KEY: the host's permanent private link; it signs this browser in as that owner (same quizzes on the computer and the phone) */
+app.get('/m/:key', (req, res) => res.redirect(302, '/?m=' + encodeURIComponent(String(req.params.key).replace(/[^a-z0-9-]/gi, '').slice(0, 64))));
 app.get('/s/:code', (req, res) => res.redirect(302, '/?s=' + encodeURIComponent(sixDigits(req.params.code))));
 app.get('/h/:code/:token', (req, res) => res.redirect(302, '/?h=' + encodeURIComponent(sixDigits(req.params.code)) + '&t=' + encodeURIComponent(String(req.params.token).replace(/[^a-f0-9]/gi, '').slice(0, 64))));
 app.get(['/host', '/screen', '/join', '/play', '/demo', '/quizzes', '/editor'], (req, res) => res.redirect(302, '/#' + req.path.slice(1)));
