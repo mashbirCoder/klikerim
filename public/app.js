@@ -769,12 +769,15 @@ function renderHost(room, eng) {
   else if (room.phase === 'leaderboard') controls = `<button class="btn btn-primary btn-lg" data-action="h-next">${last ? 'סיים משחק · פודיום' : `השאלה הבאה <span class="k">${room.qIndex + 2} מתוך ${room.questions.length}</span>`}</button><button class="btn" data-action="h-back-reveal">חזרה לתוצאות</button>`;
   else if (room.phase === 'ended') controls = `<button class="btn btn-primary" data-action="h-again" data-id="${room.quizId}">משחק חדש עם אותו חידון</button><a class="btn" href="#quizzes">חזרה לחידונים</a>`;
   if (room.phase !== 'ended' && room.phase !== 'lobby') controls += `<button class="btn btn-ghost btn-danger btn-sm" data-action="h-end">סיים משחק עכשיו</button>`;
-  const url = joinBase();
+  const participantUrl = joinUrl(room.code);
+  const projectorUrl = screenUrl(room.code);
   main.innerHTML = `<div class="card room-card"><div class="room-code num">${room.code}</div><div>
-      <h2 style="font-size:1.5rem">${esc(room.quizName)}</h2><p class="hint" style="margin:4px 0 0">הקהל פותח את קישור המשתתפים (או סורק את ה־QR שבמקרן) ומקליד את הקוד <b class="num">${room.code}</b> ושם.</p>
-      <div class="host-links"><a class="btn btn-teal btn-lg" id="open-screen" href="${esc(screenUrl(room.code))}" target="_blank" rel="noopener">📺 פתח מסך הקרנה</a>${NET.online && room.phase !== 'ended' ? `<button class="btn" data-action="h-handoff">📱 העבר ניהול לטלפון</button>${room.transferPending ? '<span class="chip chip-warn">קישור העברה פעיל</span>' : ''}` : ''}</div>
+      <h2 style="font-size:1.5rem">${esc(room.quizName)}</h2><p class="hint" style="margin:4px 0 0">הקהל פותח את קישור המשתתפים של החדר או סורק את ה־QR שבטלוויזיה, ומקליד שם.</p>
+      <div class="host-links"><a class="btn btn-teal btn-lg" id="open-screen" href="${esc(projectorUrl)}" target="_blank" rel="noopener">📺 פתח מסך הקרנה</a>${NET.online && room.phase !== 'ended' ? `<button class="btn" data-action="h-handoff">📱 העבר ניהול לטלפון</button>${room.transferPending ? '<span class="chip chip-warn">קישור העברה פעיל</span>' : ''}` : ''}</div>
       <p class="hint" style="margin:0 0 8px">״פתח מסך הקרנה״ פותח חלון נפרד, במחשב שמחובר למקרן. הוא ממשיך לעבוד גם אם תעבירו את הניהול לטלפון.</p>
-      <div class="link-row"><input class="input" readonly value="${esc(url)}" id="join-link"><button class="btn" data-action="copy-link">העתק קישור משתתפים</button></div></div></div>
+      <div class="link-row"><input class="input" type="url" dir="ltr" readonly aria-label="קישור ישיר למשתתפים" value="${esc(participantUrl)}" id="join-link"><button class="btn" data-action="copy-text" data-target="join-link">העתק קישור משתתפים</button></div>
+      ${NET.online ? `<div class="link-row" style="margin-top:8px"><input class="input" type="url" dir="ltr" readonly aria-label="קישור ישיר למסך הטלוויזיה" value="${esc(projectorUrl)}" id="projector-link"><button class="btn" data-action="copy-text" data-target="projector-link">העתק קישור לטלוויזיה</button></div>` : ''}
+      </div></div>
     <div class="card" style="margin-top:16px"><div class="row row-between"><div class="phase-strip">${phases}</div><span class="chip">${phaseLabel(room.phase)}${room.qIndex >= 0 ? ` · שאלה ${room.qIndex + 1}/${room.questions.length}` : ''}</span></div>
       <div class="stat-row" style="margin:16px 0"><div class="stat"><div class="v num">${n}</div><div class="l">הצטרפו</div></div><div class="stat"><div class="v num">${room.qIndex >= 0 ? a : '–'}</div><div class="l">ענו לשאלה הנוכחית</div></div><div class="stat"><div class="v num">${room.revealedUpTo + 1}</div><div class="l">שאלות נחשפו</div></div></div>
       ${q ? `<div class="host-q"><div class="t">${room.qIndex + 1}. ${esc(q.text)}</div><ol>${q.options.map((o, i) => `<li data-i="${i}" class="${i === q.correct ? 'correct' : ''}"><span class="ltr">${LETTERS[i]}</span>${esc(o)}${i === q.correct ? ' ✓' : ''}</li>`).join('')}</ol></div>` : `<div class="host-q"><div class="t">השאלה הראשונה: ${esc(room.questions[0]?.text || '')}</div></div>`}
@@ -965,7 +968,12 @@ const actions = {
     closeModal(); renderEdSide(); renderEdForm();
     edSave().then(ok => toast(ok ? `${qs.length} ${qs.length === 1 ? 'שאלה נוספה' : 'שאלות נוספו'} ונשמרו ✓` : 'השאלות נוספו אבל השמירה נכשלה, נסה שוב', ok ? '' : 'err'));
   },
-  'copy-text'(el) { const inp = document.getElementById(el.dataset.target); const v = inp ? inp.value : ''; navigator.clipboard?.writeText(v).then(() => toast('הקישור הועתק ✓')).catch(() => { inp?.select(); toast('סמנו והעתיקו את הקישור', 'err'); }); },
+  async 'copy-text'(el) {
+    const input = document.getElementById(el.dataset.target);
+    if (!input) return;
+    try { await navigator.clipboard.writeText(input.value); toast('הקישור הועתק ✓'); }
+    catch { input.select(); toast('סמנו והעתיקו את הקישור', 'err'); }
+  },
   'ed-reload'(el) { closeModal(); if (NET.online) NET.loadQuizzes().then(() => { if (location.hash === '#editor') viewEditor(); else route(); }); },
   'ed-force'(el) { closeModal(); if (ED.quiz && ED.quiz.id === el.dataset.id) { ED.quiz.rev = Number(el.dataset.rev) || 0; edSave(); } },
   'ed-correct'(el) { const q = ED.quiz.questions[ED.qi]; const i = Number(el.dataset.i); q.correct = q.correct === i ? null : i; edSaveSoon(); renderEdForm(); edUpdateIssues(); },
@@ -976,7 +984,6 @@ const actions = {
   async 'ed-save'() { const q = ED.quiz.questions[ED.qi]; const ok = await edSave(); if (!ok) { toast('השמירה נכשלה, נסה שוב', 'err', { action: { label: 'נסה שוב', fn: () => actions['ed-save']() } }); return; } const iss = questionIssues(q); toast(iss.length ? `נשמר ✓ כטיוטה · חסר: ${iss.join(', ')}` : 'נשמר ✓'); renderEdSide(); },
   async 'ed-save-add'() { const q = ED.quiz.questions[ED.qi]; const ok = await edSave(); if (!ok) { toast('השמירה נכשלה, נסה שוב', 'err', { action: { label: 'נסה שוב', fn: () => actions['ed-save-add']() } }); return; } const iss = questionIssues(q); toast(iss.length ? `נשמר ✓ כטיוטה · חסר: ${iss.join(', ')}` : 'נשמר ✓'); if (location.hash === '#editor' && ED.quiz) actions['ed-add'](); },
   'ed-preview'() { edSave(); previewQuestion(ED.quiz.questions[ED.qi], ED.quiz.name || 'חידון ללא שם'); },
-  'copy-link'() { const v = $('#join-link')?.value || joinUrl(); navigator.clipboard?.writeText(v).then(() => toast('הקישור הועתק ✓')).catch(() => { $('#join-link')?.select(); toast('סמנו והעתיקו את הקישור', 'err'); }); },
   'h-open'() { activeEngine()?.openQuestion(0); },
   'h-lock'() { activeEngine()?.lock(); },
   'h-reveal'() { activeEngine()?.reveal(); },
